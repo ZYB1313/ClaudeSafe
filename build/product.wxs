@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="Claude 安全卫士" Language="2052" Codepage="936" Version="1.1.1"
+           Manufacturer="ClaudeGuard" UpgradeCode="7C9E4A2D-5B3F-4E8A-9C1D-2F6A8B0E3D57">
+    <Package InstallerVersion="300" Compressed="yes" InstallScope="perMachine"
+             Platform="x64" Description="Claude 安全卫士 · 本地防护安装包" />
+    <MajorUpgrade DowngradeErrorMessage="已安装更新版本的 Claude 安全卫士。" />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="AppIcon" SourceFile="$(var.SourceDir)\_internal\ui\assets\icon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <Property Id="ARPHELPLINK" Value="https://claude.ai/" />
+
+    <Feature Id="Main" Title="Claude 安全卫士" Level="1">
+      <ComponentGroupRef Id="AppFiles" />
+      <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="DesktopShortcut" />
+    </Feature>
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLFOLDER" Name="ClaudeSafeGuard" />
+      </Directory>
+      <Directory Id="ProgramMenuFolder">
+        <Directory Id="AppProgramMenu" Name="Claude 安全卫士" />
+      </Directory>
+      <Directory Id="DesktopFolder" />
+    </Directory>
+
+    <Component Id="StartMenuShortcut" Directory="AppProgramMenu" Win64="yes"
+               Guid="A1B2C3D4-1111-4A2B-9C3D-4E5F6A7B8C9D">
+      <Shortcut Id="StartMenuExe" Name="Claude 安全卫士"
+                Target="[INSTALLFOLDER]ClaudeSafeGuard.exe"
+                WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" />
+      <RemoveFolder Id="RemoveAppProgramMenu" On="uninstall" />
+      <RegistryValue Root="HKLM" Key="Software\ClaudeGuard" Name="startmenu"
+                     Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+    <Component Id="DesktopShortcut" Directory="DesktopFolder" Win64="yes"
+               Guid="A1B2C3D4-2222-4A2B-9C3D-4E5F6A7B8C9D">
+      <Shortcut Id="DesktopExe" Name="Claude 安全卫士"
+                Target="[INSTALLFOLDER]ClaudeSafeGuard.exe"
+                WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" />
+      <RegistryValue Root="HKLM" Key="Software\ClaudeGuard" Name="desktop"
+                     Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+  </Product>
+</Wix>

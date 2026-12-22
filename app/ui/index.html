@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Claude 安全卫士</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <section id="update-banner" class="update-banner hidden" aria-live="polite">
+    <div class="update-banner-head">
+      <div class="update-banner-copy">
+        <strong id="update-banner-title">正在检查运行环境</strong>
+        <span id="update-banner-detail" class="small">正在启动防护核心…</span>
+      </div>
+      <div class="update-banner-right">
+        <span id="update-banner-percent" class="mono update-banner-percent">0%</span>
+        <button id="update-banner-close" class="secondary update-banner-close hidden" type="button" aria-label="关闭提示">关闭</button>
+      </div>
+    </div>
+    <div class="update-progress-track"><i id="update-progress-fill" style="width:0%"></i></div>
+  </section>
+
+  <section id="license-gate" class="license-gate" aria-live="polite" aria-labelledby="license-title">
+    <div class="license-card">
+      <div class="license-brand">
+        <div class="eyebrow">CLAUDE ENVIRONMENT</div>
+        <h1 id="license-title">环境自检</h1>
+        <p id="license-subtitle" class="subtitle">完成本地环境检查后自动进入客户端。自用版本，无需授权。</p>
+      </div>
+
+      <div id="preflight-panel" class="preflight-panel">
+        <div id="preflight-results" class="preflight-results"></div>
+        <p class="small preflight-tip">每 3 秒自动重试 · 检查通过后自动进入客户端</p>
+      </div>
+
+      <form id="activation-form" class="activation-form hidden">
+        <label>静态出口代理（SOCKS5，必填）<input name="exit_proxy" autocomplete="off" required spellcheck="false" placeholder="socks5://用户名:密码@主机:端口" /></label>
+        <label>本机入口代理（可选，如已有 Clash）<input name="entry_proxy" autocomplete="off" spellcheck="false" placeholder="socks5://127.0.0.1:7890 或留空" /></label>
+        <label>运行时区<input name="timezone" autocomplete="off" spellcheck="false" placeholder="Asia/Tokyo" /></label>
+        <button class="primary activation-submit" type="submit">保存并继续</button>
+        <p id="activation-message" class="license-message"></p>
+      </form>
+
+      <div id="locked-panel" class="locked-panel hidden">
+        <div class="locked-icon">!</div>
+        <h2>客户端已锁定</h2>
+        <p id="locked-message">防护核心缺失或本地接口不可用。</p>
+        <div id="locked-expiry" class="small"></div>
+        <button class="primary" id="refresh-license" type="button">立即重新校验</button>
+        <p class="small">修复后点击重新校验，客户端会自动重新检测环境。</p>
+      </div>
+    </div>
+  </section>
+
+  <main id="client-shell" class="client-shell hidden">
+    <header class="topbar">
+      <div>
+        <h1>Claude 安全卫士</h1>
+        <p class="subtitle">统一启动 Claude Code、浏览器和桌面客户端，持续检查代理链路。<span id="app-version"></span></p>
+      </div>
+    </header>
+
+    <section class="toolbar card">
+      <div class="button-group">
+        <button class="primary" id="start"><span class="button-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>启动运行环境<span id="status-runtime" class="toolbar-state pending">检查中</span></button>
+        <button class="secondary danger-action hidden" id="stop"><span class="button-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></span>停止运行环境</button>
+        <button class="secondary" id="toggle-startup-log">查看日志</button>
+        <button class="secondary" id="check-update">环境设置</button>
+        <button class="secondary" id="leak-check">泄露检测</button>
+        <button class="secondary" id="update-check">检查更新<span id="status-update" class="toolbar-state pending hidden"></span></button>
+        <button class="secondary danger-action" id="reset-claude-config">重置 Claude 环境</button>
+      </div>
+      <div class="button-group">
+        <button class="secondary client-launch" id="code"><img class="button-icon brand-icon" src="./assets/claude-code.png" alt="" />Claude Code<span id="status-code" class="toolbar-state pending">检测中</span></button>
+        <button class="secondary client-launch" id="edge"><img class="button-icon brand-icon" src="./assets/edge.png" alt="" />Microsoft Edge<span id="status-edge" class="toolbar-state pending">检测中</span></button>
+        <button class="secondary client-launch" id="chrome"><img class="button-icon brand-icon" src="./assets/chrome.png" alt="" />Google Chrome<span id="status-chrome" class="toolbar-state pending">检测中</span></button>
+        <button class="secondary client-launch" id="claude"><img class="button-icon brand-icon" src="./assets/claude.png" alt="" />Claude 客户端<span id="status-claude" class="toolbar-state pending">检测中</span></button>
+      </div>
+    </section>
+
+    <section id="startup-console" class="card startup-console hidden">
+      <div class="startup-console-head">
+        <div>
+          <div class="card-title">启动进度</div>
+          <span id="startup-status" class="small">准备中</span>
+        </div>
+        <button id="copy-startup-log" class="secondary small-button" type="button">复制日志</button>
+      </div>
+      <pre id="startup-log" class="startup-log"></pre>
+    </section>
+
+    <section class="card overview-strip">
+      <div class="overview-workspace">
+        <div class="overview-workspace-copy">
+          <span class="overview-label">项目目录 · <span id="workspace-count">0 个</span></span>
+          <select id="active-workspace" class="workspace-select" aria-label="选择 Claude Code 当前项目"></select>
+          <span id="workspace-container-path" class="small">本机路径直接挂载，无容器</span>
+        </div>
+        <button class="secondary compact" id="choose-workspace" title="添加或移除已接管的项目目录">管理项目</button>
+      </div>
+      <div class="overview-item">
+        <span class="overview-label">当前用户</span>
+        <strong id="license-user">本机用户（自用）</strong>
+      </div>
+      <div class="overview-item">
+        <span class="overview-label">授权有效期（北京时间）</span>
+        <strong id="license-expiry">永久 · 自用版</strong>
+      </div>
+      <div class="overview-item overview-timezone">
+        <span class="overview-label">运行时区</span>
+        <strong id="timezone-display">-</strong>
+        <span class="overview-hint">与静态出口保持一致，可在环境设置中调整</span>
+        <span class="overview-hint">设备码：<span class="mono" id="machine-id">读取中…</span></span>
+      </div>
+    </section>
+
+    <section class="grid">
+      <article class="card span-12 connection-card">
+        <div class="connection-card-head">
+          <div>
+            <div class="card-title">代理与出口</div>
+            <span class="connection-chip"><i></i>SOCKS5 · <span id="license-proxy">未连接</span></span>
+          </div>
+          <span id="network-summary" class="badge pending" aria-live="polite">检测中</span>
+        </div>
+        <div class="connection-card-body">
+          <div class="connection-details">
+            <div id="proxy" class="rows"></div>
+            <div id="services" class="service-grid"></div>
+          </div>
+          <div id="risk" class="risk"></div>
+        </div>
+      </article>
+      <article class="card span-12 client-proxy-card">
+        <div class="client-proxy-head">
+          <div>
+            <div class="card-title">客户端代理检测</div>
+            <span class="small">检测 Claude Code、Edge、Chrome 和 Claude 桌面客户端是否走静态代理</span>
+          </div>
+          <div class="client-proxy-actions">
+            <span id="client-proxy-summary" class="badge pending" aria-live="polite">待启动</span>
+            <button id="check-client-proxy" class="secondary small-button" type="button">立即检测</button>
+          </div>
+        </div>
+        <div id="client-proxy-grid" class="client-proxy-grid"></div>
+      </article>
+    </section>
+
+  </main>
+
+  <dialog id="confirm-dialog" aria-labelledby="confirm-dialog-title" aria-describedby="confirm-dialog-message">
+    <div class="confirm-dialog">
+      <h2 id="confirm-dialog-title">请确认</h2>
+      <p id="confirm-dialog-message"></p>
+      <div class="confirm-dialog-actions">
+        <button id="confirm-cancel" class="secondary" type="button">取消</button>
+        <button id="confirm-accept" class="primary" type="button">确认</button>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="settings-dialog" aria-labelledby="settings-dialog-title">
+    <div class="confirm-dialog">
+      <h2 id="settings-dialog-title">环境设置</h2>
+      <form id="settings-form" class="activation-form">
+        <label>静态出口代理（SOCKS5）<input name="exit_proxy" autocomplete="off" spellcheck="false" placeholder="socks5://用户名:密码@主机:端口" /></label>
+        <label>本机入口代理（可选）<input name="entry_proxy" autocomplete="off" spellcheck="false" placeholder="socks5://127.0.0.1:7890 或留空" /></label>
+        <label>运行时区<input name="timezone" autocomplete="off" spellcheck="false" placeholder="Asia/Tokyo" /></label>
+        <label>桌面端接管方式
+          <select name="desktop_mode" class="workspace-select">
+            <option value="isolated">隔离档案（推荐，不碰原账号数据）</option>
+            <option value="inplace">原档案注入代理（沿用原登录态）</option>
+          </select>
+        </label>
+        <label>附加防护
+          <span class="small"><input type="checkbox" name="fetch_guard" /> 安装 fetch 防绕过组件（Claude Code 原生 fetch 也走代理）</span>
+        </label>
+        <p id="settings-message" class="license-message"></p>
+        <div class="confirm-dialog-actions">
+          <button id="settings-cancel" class="secondary" type="button">取消</button>
+          <button class="primary" type="submit">保存</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+  <dialog id="projects-dialog" aria-labelledby="projects-dialog-title">
+    <div class="confirm-dialog">
+      <h2 id="projects-dialog-title">管理项目</h2>
+      <p class="small">已接管的项目会在防护代理下启动 Claude Code。可添加任意项目目录。</p>
+      <div id="projects-list" class="preflight-results"></div>
+      <form id="projects-form" class="activation-form">
+        <label>添加项目目录（完整路径）<input name="path" autocomplete="off" spellcheck="false" placeholder="D:\你的项目目录" /></label>
+        <p id="projects-message" class="license-message"></p>
+        <div class="confirm-dialog-actions">
+          <button id="projects-shims" class="secondary" type="button">生成项目启动脚本</button>
+          <button class="primary" type="submit">添加</button>
+          <button id="projects-close" class="secondary" type="button">关闭</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+  <script src="./renderer.js"></script>
+</body>
+</html>

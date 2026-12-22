@@ -1,0 +1,19 @@
+# 构建产物与中间目录（体积大/可再生，不入库）
+build/dist/
+build/pywork/
+build/work/
+build/wix/
+*.wixpdb
+
+# 旧版安装包（仓库只保留最新版供下载与更新通道）
+ClaudeSafeGuard-1.0.0-x64.msi
+ClaudeSafeGuard-1.1.0-x64.msi
+
+# Python / Node 缓存
+__pycache__/
+*.pyc
+node_modules/
+
+# 本地杂项
+*.log
+.tmp/
