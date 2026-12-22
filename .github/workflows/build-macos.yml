@@ -1,0 +1,65 @@
+# Claude 安全卫士 · macOS 云构建：推送到 main 后自动在 GitHub 苹果云机产出 DMG 并发布 Release
+# 产物固定地址（软件内「检查更新」即用此链接，发新版无需改 URL）：
+#   https://github.com/ZYB1313/ClaudeSafe/releases/download/mac-latest/ClaudeSafeGuard-latest.dmg  (Apple Silicon)
+#   https://github.com/ZYB1313/ClaudeSafe/releases/download/mac-latest/ClaudeSafeGuard-<版本>-intel.dmg (Intel)
+name: build-macos
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "MacOS/**"
+      - ".github/workflows/build-macos.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  arm64:
+    name: Apple Silicon DMG
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 构建
+        run: bash MacOS/build/build_mac.sh
+      - name: 发布到 Release（mac-latest，固定资产名）
+        run: |
+          set -euo pipefail
+          VER=$(python3 -c "import json;print(json.load(open('version.json'))['version'])")
+          DMG="MacOS/build/ClaudeSafeGuard-${VER}.dmg"
+          cp "$DMG" ClaudeSafeGuard-latest.dmg
+          cp "$DMG" "ClaudeSafeGuard-${VER}-arm64.dmg"
+          gh release view mac-latest >/dev/null 2>&1 || \
+            gh release create mac-latest --title "macOS ${VER}" --notes "自动构建，请勿删除本 Release（软件更新通道指向这里）。"
+          gh release upload mac-latest ClaudeSafeGuard-latest.dmg "ClaudeSafeGuard-${VER}-arm64.dmg" --clobber
+          gh release edit mac-latest --latest --title "macOS ${VER}"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  intel:
+    name: Intel DMG
+    runs-on: macos-13
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 构建
+        run: |
+          bash MacOS/build/build_mac.sh
+          VER=$(python3 -c "import json;print(json.load(open('version.json'))['version'])")
+          mv "MacOS/build/ClaudeSafeGuard-${VER}.dmg" "MacOS/build/ClaudeSafeGuard-${VER}-intel.dmg"
+      - name: 发布到 Release
+        run: |
+          set -euo pipefail
+          VER=$(python3 -c "import json;print(json.load(open('version.json'))['version'])")
+          gh release view mac-latest >/dev/null 2>&1 || \
+            gh release create mac-latest --title "macOS ${VER}" --notes "自动构建，请勿删除本 Release（软件更新通道指向这里）。"
+          gh release upload mac-latest "MacOS/build/ClaudeSafeGuard-${VER}-intel.dmg" --clobber
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

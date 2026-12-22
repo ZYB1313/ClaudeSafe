@@ -5,9 +5,9 @@
   "url": "https://github.com/ZYB1313/ClaudeSafe/raw/main/ClaudeSafeGuard-1.1.1-x64.msi",
   "size": 35134130,
   "mac": {
-    "file": "ClaudeSafeGuard-1.1.1.dmg",
-    "url": "https://github.com/ZYB1313/ClaudeSafe/raw/main/MacOS/build/ClaudeSafeGuard-1.1.1.dmg",
+    "file": "ClaudeSafeGuard-latest.dmg",
+    "url": "https://github.com/ZYB1313/ClaudeSafe/releases/download/mac-latest/ClaudeSafeGuard-latest.dmg",
     "size": 0,
-    "notes": "macOS 1.1.1 首版：与 Windows 功能界面一致（泄露检测/在线更新/卸载引导/blackhole 强制防护）。首次使用请先在 Mac 上构建并上传 DMG，见 MacOS/使用说明.md。"
+    "notes": "macOS 1.1.1 首版：与 Windows 功能界面一致（泄露检测/在线更新/卸载引导/blackhole 强制防护）。DMG 由 GitHub Actions 云 Mac 自动构建，推送即发布。Intel 机型在「检查更新」后如提示架构不符，请从 Release 页下载 -intel 包。"
   }
 }

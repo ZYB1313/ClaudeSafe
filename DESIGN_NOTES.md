@@ -178,3 +178,8 @@ MSI 验证：msiexec /a "ClaudeSafeGuard-1.0.0-x64.msi" /qn TARGETDIR=<临时目
 - 完成：MacOS/app 全模块移植（flock 单实例、osascript 通知/Terminal、Library/Application Support、0600 权限、父进程监护看门狗替代 Job Object、blackhole 路由替代 netsh、DMG 更新通道 mac 段、.command 垫片）；ui 目录逐字节与 Windows 版一致（diff 验证）；mihomo darwin amd64/arm64 双二进制（cf fa ed fe Mach-O 魔数验证）；build_mac.sh（sips+iconutil 生成 icns→PyInstaller→.app→codesign ad-hoc→hdiutil/create-dmg）；卸载安全卫士.sh（读 firewall_state.json ips 字段清路由）；启动安全卫士.sh；MacOS/tests/test_core.py 40 项（30 过/10 skipIf darwin）；MacOS/使用说明.md（含平台差异诚实表与发版流程）。
 - 约束遵守：全部产物在 D 盘；已删除 C 盘 Temp 自产 msiwork 410MB 残留。
 - 待办移交用户：DMG 需在 Mac 上构建（PyInstaller 不能跨平台）；GitHub raw/jsdelivr 从本机直连不稳（历史 56 reset），推送走 git 通道正常。
+
+## 第七轮（2026-12-22）：云 Mac 构建通道（方案1）
+- 用户确认采用 GitHub Actions 云 Mac 自动构建 DMG，本机无需 Mac。
+- 新增 .github/workflows/build-macos.yml：push main（MacOS/** 或工作流自身）触发；macos-latest 出 Apple Silicon DMG（必成），macos-13 出 Intel DMG（continue-on-error，runner 下线也不阻塞）；产物发布/覆盖到固定 Release `mac-latest`，资产 ClaudeSafeGuard-latest.dmg / -arm64 / -intel。
+- version.json mac.url 改指 releases/download/mac-latest/…（永久固定，发版免改）；build_mac.sh 版本号从 ../version.json 读取；MacOS/使用说明.md 第六节改云构建流程。

@@ -1,9 +1,9 @@
 #!/bin/bash
-# Claude 安全卫士 · macOS 打包脚本（在 Mac 上执行，产出 ClaudeSafeGuard-<版本>.dmg）
-# 依赖：python3（3.10+）、pip、create-dmg（brew install create-dmg，可选；无则回退 hdiutil）
+# Claude 安全卫士 · macOS 打包脚本（本机 Mac 或 GitHub Actions 云 Mac 执行，产出 ClaudeSafeGuard-<版本>.dmg）
+# 依赖：python3（3.10+）、pip；可选 create-dmg（无则自动回退 hdiutil）
 set -euo pipefail
 cd "$(dirname "$0")/.."          # MacOS/ 目录
-VERSION="1.1.1"
+VERSION=$(python3 -c "import json;print(json.load(open('../version.json'))['version'])")
 APPNAME="Claude 安全卫士.app"
 OUT="ClaudeSafeGuard-${VERSION}.dmg"
 
