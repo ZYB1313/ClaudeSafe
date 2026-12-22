@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude 安全卫士 · 泄露检测</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0b1018; color: #dfe7f1; font: 14px/1.6 "Segoe UI", "Microsoft YaHei", sans-serif; padding: 28px 32px 60px; }
+  h1 { font-size: 20px; font-weight: 600; letter-spacing: .5px; }
+  h1 small { color: #6d7a8c; font-size: 12px; font-weight: 400; margin-left: 10px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin-top: 20px; }
+  .card { background: #111826; border: 1px solid #1e2a3d; border-radius: 10px; padding: 16px 18px; }
+  .card h2 { font-size: 13px; color: #8fa3bd; font-weight: 600; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+  .row { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px dashed #1a2434; }
+  .row:last-child { border-bottom: none; }
+  .row b { font-weight: 600; color: #aebfd6; flex: none; }
+  .row span { text-align: right; word-break: break-all; }
+  .ok { color: #34d399; } .bad { color: #f87171; } .warn { color: #fbbf24; } .dim { color: #64748b; }
+  .badge { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 99px; border: 1px solid currentColor; }
+  .big { font-size: 22px; font-weight: 700; letter-spacing: .5px; }
+  button { background: #14532d33; border: 1px solid #22c55e66; color: #4ade80; border-radius: 8px; padding: 8px 18px; font-size: 14px; cursor: pointer; }
+  button:hover { background: #14532d66; }
+  .links a { color: #60a5fa; margin-right: 14px; font-size: 13px; }
+  .note { color: #64748b; font-size: 12px; margin-top: 18px; }
+  #recheck { margin-top: 18px; }
+  .verdict { margin-top: 20px; padding: 14px 18px; border-radius: 10px; font-size: 15px; }
+  .v-ok { background: #052e1b; border: 1px solid #16a34a55; }
+  .v-bad { background: #3b0d0d; border: 1px solid #dc262655; }
+  .v-warn { background: #33230a; border: 1px solid #d9770655; }
+</style>
+</head>
+<body>
+  <h1>泄露检测<small>本页所有请求都从当前浏览器环境发出，与 Claude 看到的完全一致</small></h1>
+  <div style="margin-top:12px"><button id="recheck">重新检测</button></div>
+  <div id="verdict" class="verdict v-warn">检测中…</div>
+  <div class="grid">
+    <div class="card"><h2>出口 IP 与性质</h2><div id="ip"></div></div>
+    <div class="card"><h2>IPv6</h2><div id="v6"></div></div>
+    <div class="card"><h2>WebRTC 泄露</h2><div id="rtc"></div></div>
+    <div class="card"><h2>DNS / 解析</h2><div id="dns"></div></div>
+    <div class="card"><h2>环境一致性</h2><div id="env"></div></div>
+    <div class="card links"><h2>第三方站点交叉验证</h2>
+      <div style="line-height:2.1">
+        <a href="https://ping0.cc/ip" target="_blank">ping0.cc（IP性质/风控）</a><br>
+        <a href="https://ip.skk.moe" target="_blank">ip.skk.moe（IP库对比）</a><br>
+        <a href="https://browserleaks.com/ip" target="_blank">BrowserLeaks IP</a><br>
+        <a href="https://browserleaks.com/webrtc" target="_blank">BrowserLeaks WebRTC</a><br>
+        <a href="https://browserleaks.com/dns" target="_blank">BrowserLeaks DNS</a><br>
+        <a href="https://ipleak.net" target="_blank">ipleak.net</a><br>
+        <a href="https://chaos.ipip.net" target="_blank">IPIP 网络体检</a>
+      </div>
+      <div class="note">外部站点为第三方，检测原理相同：从浏览器发起，结果即 Claude 可见结果。</div>
+    </div>
+  </div>
+  <div class="note">判定标准：出口 IP 应为你的静态代理 IP；「数据中心/代理」标记为服务商属性，静态住宅代理应显示否；WebRTC 不应出现本机局域网 IP（192.168/10./172.16-31）或真实 IPv6；浏览器不应做本地 DNS 解析（由防护参数保证）。</div>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const row = (k, v, cls) => `<div class="row"><b>${k}</b><span class="${cls||''}">${v}</span></div>`;
+  let issues = [];
+
+  async function jget(url, timeout = 9000) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), timeout);
+    try { const r = await fetch(url, { signal: ctl.signal, cache: 'no-store' }); return await r.json(); }
+    finally { clearTimeout(t); }
+  }
+
+  async function checkIp() {
+    const box = $('ip'); box.innerHTML = row('检测中…', '', 'dim');
+    let v4 = '', who = null, info = null;
+    try { v4 = (await jget('https://api4.ipify.org?format=json')).ip; } catch (e) {}
+    try { who = await jget('https://ipwho.is/'); } catch (e) {}
+    try { info = await jget('https://ipinfo.io/json'); } catch (e) {}
+    if (!v4 && !(who && who.success !== false) && !info) { box.innerHTML = row('获取失败', '出口不可达或超时', 'bad'); issues.push('出口 IP 无法获取'); return; }
+    const ip = v4 || (who && who.ip) || info.ip || '';
+    const hosting = who && who.connection ? (who.connection.hosting || who.connection.proxy) : undefined;
+    box.innerHTML =
+      row('IPv4 出口', `<span class="big">${esc(ip)}</span>`) +
+      row('归属地', esc((who && [who.country, who.city].filter(Boolean).join(' ')) || (info && info.city) || '-')) +
+      row('运营商/ASN', esc((info && info.org) || (who && who.connection && who.connection.isp) || '-')) +
+      row('数据中心/代理标记', hosting === undefined ? '<span class="badge dim">未获取</span>' :
+          (hosting ? '<span class="badge warn">是（机房/代理属性）</span>' : '<span class="badge ok">否（住宅属性）</span>')) +
+      row('ipify 与 ipwho 一致', (v4 && who && who.ip && v4 === who.ip) ? '一致' : '未核对', 'dim');
+  }
+
+  async function checkV6() {
+    const box = $('v6'); box.innerHTML = row('检测中…', '', 'dim');
+    let v4 = '', mixed = '';
+    try { v4 = (await jget('https://api4.ipify.org?format=json')).ip; } catch (e) {}
+    try { mixed = (await jget('https://api64.ipify.org?format=json')).ip; } catch (e) {}
+    if (!mixed) { box.innerHTML = row('IPv6 探测', '未返回（出口无 IPv6 或不可达）', 'ok') + row('结论', '无 IPv6 泄露面', 'ok'); return; }
+    const isV6 = mixed.includes(':');
+    if (isV6) {
+      box.innerHTML = row('IPv6 出口', `<span class="big bad">${esc(mixed)}</span>`) +
+        row('结论', '出口呈现 IPv6 —— 若与 IPv4 归属地一致则来自同一代理，否则存在旁路', 'bad');
+      issues.push('检测到 IPv6 出口，请核对来源');
+    } else {
+      box.innerHTML = row('IPv6 探测结果', '返回的是 IPv4（' + esc(mixed) + '）') +
+        row('与纯 v4 请求一致', mixed === v4 ? '是，无 IPv6 旁路' : '不一致', mixed === v4 ? 'ok' : 'warn') +
+        row('结论', '当前链路无 IPv6 暴露', 'ok');
+    }
+  }
+
+  function checkWebrtc() {
+    const box = $('rtc'); box.innerHTML = row('收集中…', '', 'dim');
+    const host = [], srflx = [], other = [];
+    let done = 0, total = 0;
+    function parse(c) {
+      const m = c.candidate.match(/candidate:[^ ]+ [^ ]+ [^ ]+ (\S+) (\S+) typ (\w+)/);
+      if (!m) return;
+      const [, ip] = m;
+      const typ = m[3];
+      if (typ === 'host') host.push(ip);
+      else if (typ === 'srflx') srflx.push(ip);
+      else other.push(typ + ' ' + ip);
+    }
+    function finish() {
+      const priv = host.filter(ip => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|f[cd]|fe80)/i.test(ip) && !ip.startsWith('127.'));
+      const v6local = host.filter(ip => ip.includes(':'));
+      let html = row('本地候选(host)', host.length ? esc([...new Set(host)].join(', ')) : '无', host.length ? 'warn' : 'ok') +
+        row('公网反射(srflx)', srflx.length ? esc([...new Set(srflx)].join(', ')) : '无', srflx.length ? 'warn' : 'ok');
+      if (other.length) html += row('其他候选', esc(other.join('; ')), 'dim');
+      if (priv.length || v6local.length) {
+        html += row('结论', '<b class="bad">泄露本机内网/IPv6 地址！</b>', 'bad');
+        issues.push('WebRTC 泄露本机地址');
+      } else if (srflx.length) {
+        html += row('结论', '反射地址为代理出口 IP 则安全，请核对是否等于出口 IP', 'warn');
+      } else {
+        html += row('结论', 'WebRTC 无泄露（非代理 UDP 已禁用）', 'ok');
+      }
+      box.innerHTML = html;
+    }
+    try {
+      const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+      pc.createDataChannel('x');
+      pc.onicecandidate = (e) => { if (e.candidate) parse(e.candidate); else if (++done >= total) finish(); };
+      pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') finish(); };
+      total = 2;
+      pc.createOffer().then(o => pc.setLocalDescription(o)).catch(() => { done++; if (done >= total) finish(); });
+      setTimeout(() => { try { pc.close(); } catch (e) {} finish(); }, 8000);
+    } catch (e) { box.innerHTML = row('WebRTC 不可用', '接口被禁用（这本身是好信号）', 'ok'); }
+  }
+
+  async function checkDns() {
+    const box = $('dns'); box.innerHTML = row('检测中…', '', 'dim');
+    let trace = null;
+    try {
+      const t = await (await fetch('https://claude.ai/cdn-cgi/trace', { cache: 'no-store' })).text();
+      trace = Object.fromEntries(t.split('\n').filter(l => l.includes('=')).map(l => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
+    } catch (e) {}
+    let html = '';
+    if (trace) {
+      html += row('claude.ai 实际见到', esc(trace.ip || '-')) +
+        row('Cloudflare 节点', esc((trace.colo || '-') + ' / ' + (trace.loc || '-'))) +
+        row('TLS/HTTP', esc((trace.tls || '-') + ' / ' + (trace.http || '-')), 'dim');
+    } else {
+      html += row('claude.ai trace', '不可达（若防护处于熔断属正常）', 'warn');
+    }
+    html += row('本地 DNS 解析', '已由防护参数禁用（域名全部交由出口远端解析，浏览器不做本地 DNS）', 'ok') +
+      row('fake-ip 模式', '防护开启时域名解析返回 198.18.x.x 虚拟地址，真实解析在出口侧完成', 'ok');
+    box.innerHTML = html;
+  }
+
+  function checkEnv() {
+    const box = $('env');
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const lang = navigator.language;
+    const langs = (navigator.languages || []).join(', ');
+    const off = -new Date().getTimezoneOffset() / 60;
+    const fake = tz && tz !== 'UTC' && String(tz).indexOf('Shanghai') === -1 && String(tz).indexOf('Chang') === -1;
+    box.innerHTML = row('时区', esc(tz) + '（UTC' + (off >= 0 ? '+' : '') + off + '）') +
+      row('语言', esc(lang) + ' / ' + esc(langs)) +
+      row('平台', esc(navigator.platform) + ' · ' + (navigator.hardwareConcurrency || '?') + ' 核', 'dim') +
+      row('时区伪装生效', fake ? '是（非国内时区）' : '请核对是否与出口归属地一致', fake ? 'ok' : 'warn') +
+      row('提示', '时区应与静态 IP 归属地一致，否则是风控信号', 'dim');
+  }
+
+  function verdict() {
+    const v = $('verdict');
+    if (issues.length) {
+      v.className = 'verdict v-bad';
+      v.innerHTML = '⚠ 发现 ' + issues.length + ' 个疑点：<br>' + issues.map(i => '· ' + esc(i)).join('<br>');
+    } else {
+      v.className = 'verdict v-ok';
+      v.textContent = '✓ 未发现直连泄露迹象：出口统一、WebRTC 干净、无 IPv6 旁路。可再用右侧第三方站点交叉验证。';
+    }
+  }
+
+  async function run() {
+    issues = [];
+    $('verdict').className = 'verdict v-warn';
+    $('verdict').textContent = '检测中…';
+    await Promise.allSettled([checkIp(), checkV6(), checkDns()]);
+    checkWebrtc(); checkEnv();
+    setTimeout(verdict, 8600);
+  }
+  $('recheck').onclick = run;
+  run();
+})();
+</script>
+</body>
+</html>

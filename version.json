@@ -1,7 +1,13 @@
 {
   "version": "1.1.1",
   "file": "ClaudeSafeGuard-1.1.1-x64.msi",
-  "notes": "新增泄露检测页（IP性质/IPv4/IPv6/WebRTC/DNS）；新增在线检查更新；修复卸载残留（附卸载引导程序）；修复安装卡死问题。",
+  "notes": "新增泄露检测页（IP性质/IPv4/IPv6/WebRTC/DNS）；新增在线检查更新；修复卸载残留（附卸载引导程序）；修复安装卡死问题。macOS 版同步 1.1.1，DMG 需在 Mac 上执行 build/build_mac.sh 生成后上传。",
   "url": "https://github.com/ZYB1313/ClaudeSafe/raw/main/ClaudeSafeGuard-1.1.1-x64.msi",
-  "size": 35134130
+  "size": 35134130,
+  "mac": {
+    "file": "ClaudeSafeGuard-1.1.1.dmg",
+    "url": "https://github.com/ZYB1313/ClaudeSafe/raw/main/MacOS/build/ClaudeSafeGuard-1.1.1.dmg",
+    "size": 0,
+    "notes": "macOS 1.1.1 首版：与 Windows 功能界面一致（泄露检测/在线更新/卸载引导/blackhole 强制防护）。首次使用请先在 Mac 上构建并上传 DMG，见 MacOS/使用说明.md。"
+  }
 }

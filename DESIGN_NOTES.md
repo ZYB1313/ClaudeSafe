@@ -172,3 +172,9 @@ MSI 验证：msiexec /a "ClaudeSafeGuard-1.0.0-x64.msi" /qn TARGETDIR=<临时目
 - 重建链路（已跑通）：PyInstaller→dist；cp 卸载安全卫士.cmd 进 dist；heat dir（win-arm64 WebView2Loader HEAT5150 warning 可忽略）；python 补丁 <Component Win64="yes"；candle -arch x64；light -cultures:zh-cn **-sice:ICE38 -sice:ICE43 -sice:ICE57**（快捷方式组件 HKCU/HKLM 冲突类 ICE 属已知设计取舍，卸载由脚本兜底）。
 - 产物：D:\ClaudeSafeClient\Claude安全卫士\ClaudeSafeGuard-1.1.1-x64.msi（35,134,130 字节）。/a 解包验证：ClaudeSafeGuard.exe、_internal/bin/mihomo.exe、_internal/ui/leak.html、卸载安全卫士.cmd 均在位。
 - 剩余：④更新使用说明.md+审计规划补记 ⑤git 初始化推送 GitHub（ZYB1313/ClaudeSafe，需凭据，试 GCM 弹窗→失败要 PAT）⑥version.json ⑦SendUserFile（MSI basedOn art-ffe19647820e、使用说明、审计规划、卸载cmd）。
+
+## 第六轮（2026-12-22）：macOS 移植
+- 用户要求：功能与界面与 Windows 1.1.1 完全一致，放项目内 MacOS/ 文件夹并推送 GitHub。
+- 完成：MacOS/app 全模块移植（flock 单实例、osascript 通知/Terminal、Library/Application Support、0600 权限、父进程监护看门狗替代 Job Object、blackhole 路由替代 netsh、DMG 更新通道 mac 段、.command 垫片）；ui 目录逐字节与 Windows 版一致（diff 验证）；mihomo darwin amd64/arm64 双二进制（cf fa ed fe Mach-O 魔数验证）；build_mac.sh（sips+iconutil 生成 icns→PyInstaller→.app→codesign ad-hoc→hdiutil/create-dmg）；卸载安全卫士.sh（读 firewall_state.json ips 字段清路由）；启动安全卫士.sh；MacOS/tests/test_core.py 40 项（30 过/10 skipIf darwin）；MacOS/使用说明.md（含平台差异诚实表与发版流程）。
+- 约束遵守：全部产物在 D 盘；已删除 C 盘 Temp 自产 msiwork 410MB 残留。
+- 待办移交用户：DMG 需在 Mac 上构建（PyInstaller 不能跨平台）；GitHub raw/jsdelivr 从本机直连不稳（历史 56 reset），推送走 git 通道正常。
